@@ -11,7 +11,11 @@ public class IntegrationTestProfile implements QuarkusTestProfile {
     public Map<String, String> getConfigOverrides() {
         return Map.of(
                 "quarkus.langchain4j.pgvector.drop-table-first", "true",
-                "quarkus.scheduler.enabled", "false"
+                "quarkus.scheduler.enabled", "false",
+                "etl.ingestion.parallel.enabled", "true",
+                "etl.ingestion.parallel.batch-size", "16",
+                "etl.ingestion.parallel.thread-count", "2",
+                "etl.ingestion.parallel.queue-capacity", "5"
         );
     }
 

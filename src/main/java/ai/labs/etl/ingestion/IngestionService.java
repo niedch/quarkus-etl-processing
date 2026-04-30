@@ -1,5 +1,6 @@
 package ai.labs.etl.ingestion;
 
+import ai.labs.etl.config.ParallelIngestionConfig;
 import ai.labs.etl.document.loader.DocumentLoader;
 import ai.labs.etl.exception.IngestionException;
 import dev.langchain4j.data.document.Document;
@@ -20,6 +21,12 @@ public class IngestionService {
     EmbeddingStoreIngestor ingestor;
 
     @Inject
+    ParallelBatchIngestor parallelBatchIngestor;
+
+    @Inject
+    ParallelIngestionConfig parallelConfig;
+
+    @Inject
     DocumentLoader documentLoader;
 
     public IngestionResult ingestDirectory(Path directoryPath) {
@@ -34,12 +41,7 @@ public class IngestionService {
             return new IngestionResult(0, 0, "No documents found");
         }
 
-        try {
-            ingestor.ingest(documents);
-        } catch (Exception e) {
-            LOG.errorf(e, "Failed to ingest documents");
-            throw new IngestionException("Failed to process documents", e);
-        }
+        ingestDocuments(documents);
 
         long durationMs = System.currentTimeMillis() - startTime;
         LOG.infof("Ingestion completed: %d documents in %d ms", documents.size(), durationMs);
@@ -54,16 +56,25 @@ public class IngestionService {
 
         Document document = documentLoader.loadDocument(filePath);
 
-        try {
-            ingestor.ingest(List.of(document));
-        } catch (Exception e) {
-            LOG.errorf(e, "Failed to ingest document");
-            throw new IngestionException("Failed to process document", e);
-        }
+        ingestDocuments(List.of(document));
 
         long durationMs = System.currentTimeMillis() - startTime;
         LOG.infof("Document ingestion completed in %d ms", durationMs);
 
         return new IngestionResult(1, durationMs, "Success");
+    }
+
+    private void ingestDocuments(List<Document> documents) {
+        if (parallelConfig.enabled()) {
+            LOG.info("Using parallel batch ingestion");
+            parallelBatchIngestor.ingest(documents);
+        } else {
+            try {
+                ingestor.ingest(documents);
+            } catch (Exception e) {
+                LOG.errorf(e, "Failed to ingest documents");
+                throw new IngestionException("Failed to process documents", e);
+            }
+        }
     }
 }
